@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Resume Builder</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-soft:#f8f9fb;--text:#1f2937;--text-soft:#6b7280;
+    --line:#e5e7eb;--accent:#2563eb;--sidebar:#111;--sidebar-hover:#1f1f1f;
+    --shadow:0 8px 24px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;color:var(--text);background:var(--bg)}
+  .app{height:100vh;display:grid;grid-template-columns:250px 1fr 1fr;overflow:hidden}
+  .sidebar{background:var(--sidebar);color:#f3f4f6;padding:24px 16px;display:flex;flex-direction:column;gap:20px;border-right:1px solid #202020;overflow-y:auto}
+  .app-title{margin:0;font-size:1.2rem;font-weight:600;padding:8px}
+  .menu{display:flex;flex-direction:column;gap:8px}
+  .menu-item{display:flex;align-items:center;gap:12px;background:transparent;border:0;color:#d1d5db;padding:12px;border-radius:10px;cursor:pointer;text-align:left;font-size:.95rem;transition:all .2s}
+  .menu-item svg{width:18px;height:18px}
+  .menu-item:hover{background:var(--sidebar-hover);color:#fff;transform:translateX(2px)}
+  .menu-item.active{background:rgba(37,99,235,.22);color:#fff;outline:1px solid rgba(37,99,235,.45)}
+  .form-pane{height:100%;overflow-y:auto;padding:24px;border-right:1px solid var(--line)}
+  .toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px;background:rgba(244,245,247,.96);backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+  .toolbar h2{margin:0;font-size:1.1rem;font-weight:600}
+  .toolbar-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  select,button,input,textarea{font:inherit}
+  select,.btn{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface);color:var(--text)}
+  .btn{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+  .btn:hover{opacity:.9}
+
+  .btn.ghost{background:var(--surface);color:var(--text)}
+  .section-card{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:12px;padding:24px;margin-bottom:16px}
+  .section-card h3{margin:0 0 16px;font-size:1.05rem}
+  .section-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .section-card-header h3{margin:0}
+  .icon-btn{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);cursor:pointer;font-size:.9rem}
+  .field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .field:last-child{margin-bottom:0}
+  label{font-size:.9rem;color:var(--text-soft)}
+  input,textarea{border:1px solid #d1d5db;border-radius:8px;padding:10px 12px;background:#fff;color:var(--text)}
+  textarea{resize:vertical;min-height:86px}
+  .field-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+  /* Summary suggestions */
+  .summary-suggestions{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .summary-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-soft);display:flex;flex-direction:column;gap:8px}
+  .summary-card p{margin:0;font-size:.92rem;line-height:1.5}
+  .summary-card .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .summary-card .tag{font-size:.75rem;color:var(--text-soft);text-transform:uppercase;letter-spacing:.06em}
+
+  .preview-pane{height:100%;overflow-y:auto;background:#fcfcfd;padding:24px}
+  .pages{display:flex;flex-direction:column;gap:24px;align-items:center}
+  .page{
+    width:min(100%,760px);height:1075px;background:#fff;
+    box-shadow:0 16px 34px rgba(17,24,39,.14);border:1px solid #e5e7eb;
+    padding:48px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden;
+  }
+  .page-num{position:absolute;bottom:12px;right:16px;font-size:11px;color:var(--text-soft)}
+  .resume-header{border-bottom:2px solid var(--accent);padding-bottom:12px}
+  .resume-header h1{margin:0;font-size:1.7rem}
+  .resume-header p{margin:4px 0 0;color:#4b5563;font-size:.95rem}
+  .resume-section h4{margin:0 0 8px;color:var(--accent);font-size:1rem;display:flex;align-items:center;gap:8px}
+  .resume-section h4 .ico{width:14px;height:14px;display:inline-block}
+  .resume-section p{margin:0;white-space:pre-wrap;line-height:1.5;font-size:.94rem}
+
+  /* ===== TEMPLATE THEMES ===== */
+  /* 1. modern-minimal */
+  .tpl-modern-minimal .resume-header{border-bottom:1px solid #111;padding-bottom:8px}
+  .tpl-modern-minimal .resume-header h1{font-size:2rem;font-weight:700;letter-spacing:-.5px}
+  .tpl-modern-minimal .resume-section h4{color:#111;text-transform:uppercase;letter-spacing:.12em;font-size:.82rem;border-bottom:1px solid #e5e7eb;padding-bottom:4px}
+
+  /* 3. creative-designer */
+  .tpl-creative-designer{background:linear-gradient(180deg,#f8fafc,#fff)}
+  .tpl-creative-designer .resume-header{border-bottom:0;background:#eff6ff;padding:16px;border-radius:10px}
+  .tpl-creative-designer .resume-section{background:#fff;border:1px solid #e0e7ef;border-radius:10px;padding:14px;box-shadow:0 2px 6px rgba(15,23,42,.04)}
+  .tpl-creative-designer .resume-section h4{color:#1e3a8a}
+
+  /* 4. simple-fresher */
+  .tpl-simple-fresher .resume-header h1{font-size:1.5rem;text-align:center}
+  .tpl-simple-fresher .resume-header{border-bottom:1px dashed #9ca3af;text-align:center}
+  .tpl-simple-fresher .resume-section h4{color:#374151;font-size:.95rem;text-transform:uppercase;letter-spacing:.08em}
+
+  /* 5. compact-onepage */
+  .tpl-compact-onepage{padding:28px;gap:8px}
+  .tpl-compact-onepage .resume-header{padding-bottom:6px}
+  .tpl-compact-onepage .resume-header h1{font-size:1.3rem}
+  .tpl-compact-onepage .resume-header p{font-size:.78rem;margin:2px 0 0}
+  .tpl-compact-onepage .resume-section h4{font-size:.82rem;margin-bottom:4px}
+  .tpl-compact-onepage .resume-section p{font-size:.78rem;line-height:1.35}
+
+  /* 6. executive */
+  .tpl-executive{padding:60px}
+  .tpl-executive .resume-header{border-bottom:3px double #111;padding-bottom:18px}
+  .tpl-executive .resume-header h1{font-size:2.4rem;font-family:Georgia,"Times New Roman",serif;letter-spacing:1px}
+  .tpl-executive .resume-header p{font-style:italic}
+  .tpl-executive .resume-section h4{font-family:Georgia,"Times New Roman",serif;color:#111;font-size:1.1rem;text-transform:uppercase;letter-spacing:.18em;border-bottom:1px solid #d1d5db;padding-bottom:6px}
+  .tpl-executive .resume-section p{font-size:.95rem}
+
+  /* 2. professional-corporate (two-column on page 1) */
+  .tpl-professional-corporate.page-1{display:grid;grid-template-columns:34% 1fr;gap:0;padding:0}
+  .tpl-professional-corporate.page-1 .corp-side{background:#1f2937;color:#f3f4f6;padding:36px 24px;display:flex;flex-direction:column;gap:14px}
+  .tpl-professional-corporate.page-1 .corp-side h4{color:#93c5fd;text-transform:uppercase;letter-spacing:.1em;font-size:.82rem;margin:0 0 6px}
+  .tpl-professional-corporate.page-1 .corp-side p{margin:0;font-size:.85rem;line-height:1.5;white-space:pre-wrap}
+  .tpl-professional-corporate.page-1 .corp-main{padding:36px 32px;display:flex;flex-direction:column;gap:14px}
+  .tpl-professional-corporate.page-1 .corp-main .resume-header{border-bottom:2px solid #1f2937}
+  .tpl-professional-corporate.page-1 .corp-main .resume-section h4{color:#1f2937}
+
+  /* Editable highlight */
+  [contenteditable="true"]{outline:none;border-radius:4px;transition:background .15s, box-shadow .15s}
+  [contenteditable="true"]:hover{background:rgba(37,99,235,.05)}
+  [contenteditable="true"]:focus{background:rgba(37,99,235,.08);box-shadow:0 0 0 2px rgba(37,99,235,.25)}
+
+  .template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+  .template-card{background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:transform .15s, box-shadow .15s}
+  .template-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,23,42,.12)}
+  .template-card.selected{outline:2px solid var(--accent)}
+  .template-card h4{margin:0;font-size:.92rem}
+  .template-card .desc{margin:0;font-size:.78rem;color:var(--text-soft)}
+  .template-mini{height:130px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;overflow:hidden}
+  .mini-bar{height:6px;background:var(--accent);border-radius:2px;margin-bottom:6px;width:60%}
+  .mini-row{height:3px;background:#e5e7eb;border-radius:2px;margin-bottom:4px}
+  .mini-row.short{width:70%}
+  .mini-center{text-align:center}
+  .mini-center .mini-bar{margin:0 auto 6px}
+  .mini-two{display:grid;grid-template-columns:35% 1fr;gap:6px;height:100%}
+  .mini-side{background:#1f2937;border-radius:4px;padding:5px}
+  .mini-side .mini-row{background:#475569}
+  .mini-card{border:1px solid #dbeafe;background:#eff6ff;border-radius:4px;padding:4px;margin-bottom:4px}
+  .mini-exec .mini-bar{height:8px;background:#111;width:80%;margin:0 auto 8px}
+  .mini-exec{text-align:center;padding-top:6px;border-top:2px double transparent}
+  .mini-compact .mini-row{height:2px;margin-bottom:2px}
+
+  @media (max-width:1024px){
+    .app{grid-template-columns:1fr;height:auto}
+    .form-pane,.preview-pane{height:auto;overflow:visible}
+  }
+  @media print{
+    body{background:#fff}
+    .sidebar,.form-pane{display:none}
+    .app{display:block}
+    .preview-pane{padding:0;overflow:visible;height:auto}
+    .pages{gap:0}
+    .page{box-shadow:none;border:0;width:100%;max-width:none;height:auto;min-height:auto;page-break-after:always;padding:20mm}
+    .page.tpl-professional-corporate.page-1{padding:0}
+    .page:last-child{page-break-after:auto}
+    .page-num{display:none}
+    [contenteditable]:hover,[contenteditable]:focus{background:transparent;box-shadow:none}
+  }
+  /* Dynamic section blocks */
+  .dyn-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
+  .dyn-block{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-soft);position:relative;display:flex;flex-direction:column;gap:10px;animation:fadeIn .2s ease}
+  .dyn-block .remove-btn{position:absolute;top:8px;right:8px;background:transparent;border:1px solid var(--line);color:#b91c1c;border-radius:6px;padding:4px 8px;font-size:.75rem;cursor:pointer}
+  .dyn-block .remove-btn:hover{background:#fee2e2}
+  .dyn-block .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .dyn-block input,.dyn-block textarea{width:100%}
+  .dyn-block textarea{min-height:60px}
+  .add-more-btn{align-self:flex-start;border:1px dashed var(--accent);color:var(--accent);background:transparent}
+  .add-more-btn:hover{background:rgba(37,99,235,.06)}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+function downloadPDF() {
+  const element = document.querySelector(".preview-pane");
+
+ if (!element || element.length === 0) {
+    alert("Resume element not found da!");
+    return;
+  }
+
+  const opt = {
+    margin: 0,
+    filename: "Resume.pdf",
+    image: { type: "jpeg", quality: 1 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+  };
+
+  html2pdf().set(opt).from(element).save();
+}
+</script>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1 class="app-title">Resume Builder</h1>
+    <nav class="menu" id="menu">
+      <button class="menu-item active" data-view="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z"/></svg>Home</button>
+      <button class="menu-item" data-target="profile"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-8 2-8 6v2h16v-2c0-4-4-6-8-6z"/></svg>Profile</button>
+      <button class="menu-item" data-target="skills"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>Skills</button>
+      <button class="menu-item" data-target="education"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 9l11 6 9-4.91V17h2V9z"/></svg>Education</button>
+      <button class="menu-item" data-target="experience"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4h4l2 2h4v14H4V6h4z"/></svg>Experience</button>
+      <button class="menu-item" data-target="projects"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h8l2 2h8v12H3z"/></svg>Projects</button>
+      <button class="menu-item" id="extraAddBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>Add Section (+)</button>
+    </nav>
+  </aside>
+
+  <main class="form-pane">
+    <div class="toolbar" id="toolbarPanel" style="display:none">
+      <h2>Build Your Resume</h2>
+      <div class="toolbar-actions">
+        <select id="templateSelect">
+          <option value="modern-minimal">Modern Minimal</option>
+          <option value="professional-corporate">Professional Corporate</option>
+          <option value="creative-designer">Creative Designer</option>
+          <option value="simple-fresher">Simple Fresher</option>
+          <option value="compact-onepage">Compact One-Page</option>
+          <option value="executive">Executive Style</option>
+        </select>
+        <button class="btn" id="downloadPdfBtn" type="button" onclick="downloadPDF()">Download PDF</button>
+        <div class="field" style="margin-top:10px">
+  <button class="btn" onclick="calculateATS()">Check ATS Score</button>
+  <p id="atsResult" style="margin-top:10px;font-weight:bold"></p>
+</div>
+      </div>
+    </div>
+
+    <div id="homeView">
+      <section class="section-card">
+        <h3>Choose a resume template</h3>
+        <div class="template-grid" id="templateGrid"></div>
+      </section>
+    </div>
+
+    <div id="editorSections">
+      <section class="section-card" id="profile" style="display:none">
+        <h3>Profile</h3>
+        <div class="field"><label>Full Name</label><input id="fullName" value="Alex Morgan"></div>
+        <div class="field"><label>Job Title</label><input id="jobTitle" value="Frontend Developer"></div>
+        <div class="field"><label>Contact</label><input id="contact" value="alex@email.com | +91 99999 99999 | Bengaluru"></div>
+        <div class="field">
+          <div class="field-actions">
+            <label>Professional Summary</label>
+            <div style="display:flex;gap:6px">
+              <button class="icon-btn" id="generateSummaryBtn">Generate 3 Suggestions</button>
+              <button class="icon-btn" id="regenerateSummaryBtn" style="display:none">Regenerate</button>
+            </div>
+          </div>
+          <textarea id="summary">Detail-oriented developer with experience in building scalable and user-friendly web applications with clean UI and strong frontend architecture.</textarea>
+          <div class="summary-suggestions" id="summarySuggestions"></div>
+        </div>
+      </section>
+      <section class="section-card" id="skills" style="display:none">
+        <h3>Skills</h3>
+        <div id="skillsList" class="dyn-list"></div>
+        <button class="icon-btn add-more-btn" data-add="skills">+ Add More</button>
+      </section>
+      <section class="section-card" id="education" style="display:none">
+        <h3>Education</h3>
+        <div id="educationList" class="dyn-list"></div>
+        <button class="icon-btn add-more-btn" data-add="education">+ Add More</button>
+      </section>
+      <section class="section-card" id="experience" style="display:none">
+        <h3>Experience</h3>
+        <div id="experienceList" class="dyn-list"></div>
+        <button class="icon-btn add-more-btn" data-add="experience">+ Add More</button>
+      </section>
+      <section class="section-card" id="projects" style="display:none">
+        <h3>Projects</h3>
+        <div id="projectsList" class="dyn-list"></div>
+        <button class="icon-btn add-more-btn" data-add="projects">+ Add More</button>
+      </section>
+      <div id="extraSectionsMount"></div>
+    </div>
+  </main>
+
+  <aside class="preview-pane">
+    <div class="pages" id="pagesMount"></div>
+  </aside>
+</div>
+
+<script>
+  const FIELDS = [
+    { id:'fullName' },{ id:'jobTitle' },{ id:'contact' },
+  ];
+  const SECTIONS = [
+    { id:'summary',        title:'Summary',    icon:'★' },
+    { id:'skillsInput',    title:'Skills',     icon:'✦' },
+    { id:'educationInput', title:'Education',  icon:'🎓' },
+    { id:'experienceInput',title:'Experience', icon:'💼' },
+    { id:'projectsInput',  title:'Projects',   icon:'🛠' },
+  ];
+
+  const TEMPLATES = [
+    { id:'modern-minimal',         name:'Modern Minimal',         desc:'Clean, left aligned, bold name.' },
+    { id:'professional-corporate', name:'Professional Corporate', desc:'Two-column with sidebar.' },
+    { id:'creative-designer',      name:'Creative Designer',      desc:'Card sections, soft blue.' },
+    { id:'simple-fresher',         name:'Simple Fresher',         desc:'Education first, minimal.' },
+    { id:'compact-onepage',        name:'Compact One-Page',       desc:'Tight spacing, fits one page.' },
+    { id:'executive',              name:'Executive Style',        desc:'Large headings, premium look.' },
+  ];
+
+  const extraSectionsData = [];
+  let extraCounter = 0;
+  let currentTemplate = 'modern-minimal';
+  const PAGE_HEIGHT = 1075;
+
+  function getPageLimit(page){
+    const styles = getComputedStyle(page);
+    return page.clientHeight - parseFloat(styles.paddingTop || 0) - parseFloat(styles.paddingBottom || 0);
+  }
+
+  const menu = document.getElementById('menu');
+  const homeView = document.getElementById('homeView');
+  const toolbarPanel = document.getElementById('toolbarPanel');
+  const editorSections = document.querySelectorAll('#editorSections > .section-card');
+  const extraSectionsMount = document.getElementById('extraSectionsMount');
+  const extraAddBtn = document.getElementById('extraAddBtn');
+  const pagesMount = document.getElementById('pagesMount');
+  const templateSelect = document.getElementById('templateSelect');
+  const templateGrid = document.getElementById('templateGrid');
+  const summarySuggestions = document.getElementById('summarySuggestions');
+  const regenerateBtn = document.getElementById('regenerateSummaryBtn');
+
+  /* ---- Build home page template thumbnails ---- */
+  function miniMarkup(id){
+    switch(id){
+      case 'modern-minimal': return `<div class="template-mini"><div class="mini-bar" style="background:#111"></div><div class="mini-row"></div><div class="mini-row"></div><div class="mini-row short"></div><div class="mini-row"></div></div>`;
+      case 'professional-corporate': return `<div class="template-mini"><div class="mini-two"><div class="mini-side"><div class="mini-row"></div><div class="mini-row"></div><div class="mini-row short"></div></div><div><div class="mini-bar"></div><div class="mini-row"></div><div class="mini-row"></div><div class="mini-row short"></div></div></div></div>`;
+      case 'creative-designer': return `<div class="template-mini"><div class="mini-card"><div class="mini-bar" style="background:#1e3a8a"></div><div class="mini-row"></div></div><div class="mini-card"><div class="mini-bar" style="background:#1e3a8a;width:40%"></div><div class="mini-row"></div></div></div>`;
+      case 'simple-fresher': return `<div class="template-mini mini-center"><div class="mini-bar" style="background:#374151"></div><div class="mini-row"></div><div class="mini-row short" style="margin-left:auto;margin-right:auto"></div><div class="mini-row"></div></div>`;
+      case 'compact-onepage': return `<div class="template-mini mini-compact"><div class="mini-bar" style="height:4px"></div>${Array(10).fill('<div class="mini-row"></div>').join('')}</div>`;
+      case 'executive': return `<div class="template-mini mini-exec"><div class="mini-bar"></div><div class="mini-row" style="margin:0 auto;width:50%"></div><div style="border-top:1px solid #ccc;margin:8px 0"></div><div class="mini-row"></div><div class="mini-row short"></div></div>`;
+    }
+  }
+  function buildTemplateGrid(){
+    templateGrid.innerHTML = TEMPLATES.map(t => `
+      <div class="template-card ${t.id===currentTemplate?'selected':''}" data-tpl="${t.id}">
+        ${miniMarkup(t.id)}
+        <h4>${t.name}</h4>
+        <p class="desc">${t.desc}</p>
+        <button class="btn use-template-btn">Use Template</button>
+      </div>`).join('');
+  }
+
+  function setActiveMenu(id){
+    menu.querySelectorAll('.menu-item').forEach(b=>{
+      const k = b.dataset.target || b.dataset.view;
+      b.classList.toggle('active', k===id);
+    });
+  }
+
+  function showSection(id){
+    if(id==='home'){
+      homeView.style.display='block';
+      toolbarPanel.style.display='none';
+      editorSections.forEach(s=>s.style.display='none');
+      extraSectionsMount.querySelectorAll('.section-card').forEach(s=>s.style.display='none');
+      setActiveMenu('home');
+      buildTemplateGrid();
+      return;
+    }
+    homeView.style.display='none';
+    toolbarPanel.style.display='flex';
+    editorSections.forEach(s=>s.style.display = s.id===id ? 'block':'none');
+    extraSectionsMount.querySelectorAll('.section-card').forEach(s=>s.style.display = s.id===id ? 'block':'none');
+    setActiveMenu(id);
+  }
+
+  function applyTemplate(value){
+    currentTemplate = value;
+    templateSelect.value = value;
+    renderPreview();
+  }
+
+  /* ---- Dynamic section state ---- */
+  const state = {
+    skills: ['HTML, CSS, JavaScript', 'React, Responsive Design'],
+    education: [
+      { degree:'B.Tech in Computer Science', college:'XYZ University', year:'2019 - 2023' },
+      { degree:'Higher Secondary', college:'ABC School', year:'2017 - 2019' },
+    ],
+    experience: [
+      { role:'Frontend Developer Intern', company:'TechNova', duration:'Jan 2023 - Jul 2023', description:'- Developed reusable UI components and reduced page load time by 28%.\n- Collaborated with design and backend teams.' },
+      { role:'Web Dev Trainee', company:'CodeLabs', duration:'2022', description:'- Built responsive landing pages and small client tools.' },
+    ],
+    projects: [
+      { title:'Resume Builder App', tech:'HTML, CSS, JS', description:'- Section-based editor with live preview and PDF export.' },
+      { title:'Portfolio Website', tech:'React', description:'- Personal portfolio with animations and case studies.' },
+    ],
+  };
+  const MIN_BLOCKS = 1;
+
+  function computeContent(id){
+    if(id==='skillsInput') return state.skills.map(s=>s.trim()).filter(Boolean).join(', ');
+    if(id==='educationInput') return state.education.map(e=>{
+      const line1 = [e.degree, e.college].filter(Boolean).join(' — ');
+      return [line1, e.year].filter(Boolean).join('\n');
+    }).filter(Boolean).join('\n\n');
+    if(id==='experienceInput') return state.experience.map(e=>{
+      const line1 = [e.role, e.company].filter(Boolean).join(' - ') + (e.duration?` (${e.duration})`:'');
+      return [line1.trim(), e.description].filter(Boolean).join('\n');
+    }).filter(Boolean).join('\n\n');
+    if(id==='projectsInput') return state.projects.map(p=>{
+      const line1 = p.title + (p.tech?` [${p.tech}]`:'');
+      return [line1.trim(), p.description].filter(Boolean).join('\n');
+    }).filter(Boolean).join('\n\n');
+    return (document.getElementById(id)?.value || '').trim();
+  }
+
+  function getValues(){
+    const profile = {};
+    FIELDS.forEach(f => profile[f.id] = (document.getElementById(f.id)?.value || '').trim());
+    const sections = SECTIONS.map(s => ({
+      id:s.id, title:s.title, icon:s.icon,
+      content: computeContent(s.id).trim()
+    }));
+    extraSectionsData.forEach(e => sections.push({ id:e.id, title:e.title.trim()||'Section', content:e.content.trim(), extra:true }));
+    return { profile, sections };
+  }
+
+  /* ---- Dynamic block rendering ---- */
+  const DYN = {
+    skills: {
+      mount: 'skillsList',
+      render: (item, idx) => `<input data-k="0" placeholder="Skill (e.g. HTML, CSS, JS)" value="${escapeHtml(item)}">`,
+      blank: () => '',
+    },
+    education: {
+      mount: 'educationList',
+      render: (item) => `
+        <input data-k="degree" placeholder="Degree" value="${escapeHtml(item.degree||'')}">
+        <div class="row">
+          <input data-k="college" placeholder="College / University" value="${escapeHtml(item.college||'')}">
+          <input data-k="year" placeholder="Year (e.g. 2019 - 2023)" value="${escapeHtml(item.year||'')}">
+        </div>`,
+      blank: () => ({ degree:'', college:'', year:'' }),
+    },
+    experience: {
+      mount: 'experienceList',
+      render: (item) => `
+        <div class="row">
+          <input data-k="role" placeholder="Role" value="${escapeHtml(item.role||'')}">
+          <input data-k="company" placeholder="Company" value="${escapeHtml(item.company||'')}">
+        </div>
+        <input data-k="duration" placeholder="Duration (e.g. Jan 2023 - Jul 2023)" value="${escapeHtml(item.duration||'')}">
+        <textarea data-k="description" placeholder="Description / bullet points">${escapeHtml(item.description||'')}</textarea>`,
+      blank: () => ({ role:'', company:'', duration:'', description:'' }),
+    },
+    projects: {
+      mount: 'projectsList',
+      render: (item) => `
+        <div class="row">
+          <input data-k="title" placeholder="Project title" value="${escapeHtml(item.title||'')}">
+          <input data-k="tech" placeholder="Tech stack" value="${escapeHtml(item.tech||'')}">
+        </div>
+        <textarea data-k="description" placeholder="Description">${escapeHtml(item.description||'')}</textarea>`,
+      blank: () => ({ title:'', tech:'', description:'' }),
+    },
+  };
+
+  function renderDynList(key){
+    const cfg = DYN[key];
+    const mount = document.getElementById(cfg.mount);
+    const list = state[key];
+    mount.innerHTML = list.map((item, idx) => `
+      <div class="dyn-block" data-idx="${idx}">
+        ${list.length > MIN_BLOCKS ? `<button class="remove-btn" data-remove>Remove</button>` : ''}
+        ${cfg.render(item, idx)}
+      </div>`).join('');
+    mount.querySelectorAll('.dyn-block').forEach(block => {
+      const idx = +block.dataset.idx;
+      block.querySelectorAll('[data-k]').forEach(input => {
+        input.addEventListener('input', () => {
+          const k = input.dataset.k;
+          if(key==='skills') state.skills[idx] = input.value;
+          else state[key][idx][k] = input.value;
+          renderPreview();
+        });
+      });
+      const rm = block.querySelector('[data-remove]');
+      if(rm) rm.addEventListener('click', () => {
+        if(state[key].length <= MIN_BLOCKS) return;
+        state[key].splice(idx,1);
+        renderDynList(key);
+        renderPreview();
+      });
+    });
+  }
+  function addDynBlock(key){
+    state[key].push(DYN[key].blank());
+    renderDynList(key);
+    renderPreview();
+  }
+  function renderAllDynLists(){ Object.keys(DYN).forEach(renderDynList); }
+
+  function escapeHtml(s){
+    return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function buildHeader(profile){
+    const header = document.createElement('div');
+    header.className = 'resume-header';
+    header.innerHTML = `
+      <h1 contenteditable="true" data-bind="fullName">${escapeHtml(profile.fullName)||'Your Name'}</h1>
+      <p contenteditable="true" data-bind="jobTitle">${escapeHtml(profile.jobTitle)||'Job Title'}</p>
+      <p contenteditable="true" data-bind="contact">${escapeHtml(profile.contact)||'Contact'}</p>
+    `;
+    return header;
+  }
+  function buildBlock(s, withIcon){
+    const el = document.createElement('section');
+    el.className = 'resume-section';
+    el.dataset.sectionId = s.id;
+    const ico = withIcon && s.icon ? `<span class="ico">${s.icon}</span>` : '';
+    el.innerHTML = `
+      <h4 contenteditable="true" data-bind-title="${s.id}">${ico}<span>${escapeHtml(s.title)}</span></h4>
+      <p contenteditable="true" data-bind-content="${s.id}">${escapeHtml(s.content)}</p>
+    `;
+    return el;
+  }
+  function createPage(){
+    const el = document.createElement('div');
+    el.className = 'page tpl-'+currentTemplate;
+    const inner = document.createElement('div');
+    inner.style.cssText='display:flex;flex-direction:column;gap:14px;flex:1';
+    el.appendChild(inner);
+    return { el, inner };
+  }
+
+  function contentLines(text){
+    return String(text || '').split('\n').map(x=>x.trim()).filter(Boolean);
+  }
+
+  function cloneSectionWithContent(section, content){
+    const titleEl = section.querySelector('h4 span:not(.ico)') || section.querySelector('h4');
+    return buildBlock({
+      id: section.dataset.sectionId,
+      title: titleEl?.innerText || '',
+      icon: '',
+      content
+    }, currentTemplate === 'creative-designer');
+  }
+
+  function appendFlowBlock(block, getCurrent, newPage){
+    let cur = getCurrent();
+    cur.inner.appendChild(block);
+    if(cur.inner.scrollHeight <= getPageLimit(cur.el)) return cur;
+    cur.inner.removeChild(block);
+
+    const lines = contentLines(block.querySelector('p')?.innerText || '');
+    if(lines.length > 1){
+      const firstPart = [];
+      let movedAny = false;
+      for(const line of lines){
+        const test = cloneSectionWithContent(block, [...firstPart, line].join('\n'));
+        cur.inner.appendChild(test);
+        const fits = cur.inner.scrollHeight <= getPageLimit(cur.el);
+        cur.inner.removeChild(test);
+        if(fits){ firstPart.push(line); }
+        else break;
+      }
+      if(firstPart.length){
+        cur.inner.appendChild(cloneSectionWithContent(block, firstPart.join('\n')));
+        const rest = lines.slice(firstPart.length);
+        if(rest.length){
+          cur = newPage();
+          const restBlock = cloneSectionWithContent(block, rest.join('\n'));
+          cur.inner.appendChild(restBlock);
+          if(cur.inner.scrollHeight > getPageLimit(cur.el)){
+            cur.inner.removeChild(restBlock);
+            cur = appendFlowBlock(restBlock, () => cur, newPage);
+          }
+        }
+        movedAny = true;
+      }
+      if(movedAny) return cur;
+    }
+
+    cur = newPage();
+    cur.inner.appendChild(block);
+    return cur;
+  }
+
+  /* Render: special path for professional-corporate (page 1 two-col), all others single-col flow */
+  function renderPreview(){
+    const { profile, sections } = getValues();
+    const withIcon = currentTemplate === 'creative-designer';
+    pagesMount.innerHTML = '';
+    const pages = [];
+
+    if(currentTemplate === 'professional-corporate'){
+      // page 1 with sidebar
+      const page = document.createElement('div');
+      page.className = 'page tpl-professional-corporate page-1';
+      const side = document.createElement('div');
+      side.className = 'corp-side';
+      const contact = profile.contact || '';
+      const skills = sections.find(s=>s.id==='skillsInput')?.content || '';
+      side.innerHTML = `
+        <div><h4>Contact</h4><p contenteditable="true" data-bind="contact">${escapeHtml(contact)||'Contact'}</p></div>
+        ${skills?`<div><h4>Skills</h4><p contenteditable="true" data-bind-content="skillsInput">${escapeHtml(skills)}</p></div>`:''}
+      `;
+      const main = document.createElement('div');
+      main.className = 'corp-main';
+      const headerEl = document.createElement('div');
+      headerEl.className='resume-header';
+      headerEl.innerHTML = `
+        <h1 contenteditable="true" data-bind="fullName">${escapeHtml(profile.fullName)||'Your Name'}</h1>
+        <p contenteditable="true" data-bind="jobTitle">${escapeHtml(profile.jobTitle)||'Job Title'}</p>
+      `;
+      main.appendChild(headerEl);
+      const restSections = sections.filter(s => s.content);
+      restSections.forEach(s => {
+        main.appendChild(buildBlock(s,false));
+      });
+      page.appendChild(side); page.appendChild(main);
+      pagesMount.appendChild(page);
+      pages.push({ el: page });
+      const corpLimit = PAGE_HEIGHT;
+      const overflow = [];
+      while(Math.max(main.scrollHeight, side.scrollHeight) > corpLimit && main.children.length > 2){
+        const last = main.lastElementChild;
+        overflow.unshift(last);
+        main.removeChild(last);
+      }
+      if(overflow.length){
+        let cur = null;
+        const makeNext = () => {
+          cur = createPage();
+          pages.push(cur); pagesMount.appendChild(cur.el);
+          return cur;
+        };
+        overflow.forEach(block => {
+          if(!cur) makeNext();
+          cur = appendFlowBlock(block, () => cur, makeNext);
+        });
+      }
+    } else {
+      const blocks = sections.filter(s=>s.content).map(s=>buildBlock(s, withIcon));
+      let cur = createPage();
+      pages.push(cur); pagesMount.appendChild(cur.el);
+      cur.inner.appendChild(buildHeader(profile));
+      const makeNext = () => {
+        cur = createPage();
+        pages.push(cur); pagesMount.appendChild(cur.el);
+        return cur;
+      };
+      blocks.forEach(block => {
+        cur = appendFlowBlock(block, () => cur, makeNext);
+      });
+    }
+
+    pages.forEach((p,i)=>{
+      const n = document.createElement('div');
+      n.className = 'page-num';
+      n.textContent = `Page ${i+1} of ${pages.length}`;
+      p.el.appendChild(n);
+    });
+    bindEditableHandlers();
+  }
+
+  function bindEditableHandlers(){
+    pagesMount.querySelectorAll('[data-bind]').forEach(el=>{
+      el.addEventListener('input', () => {
+        const f = document.getElementById(el.dataset.bind);
+        if(f) f.value = el.innerText;
+      });
+      el.addEventListener('blur', renderPreview);
+    });
+    pagesMount.querySelectorAll('[data-bind-content]').forEach(el=>{
+      el.addEventListener('input', () => {
+        const id = el.dataset.bindContent;
+        const f = document.getElementById(id);
+        if(f){ f.value = el.innerText; return; }
+        const ex = extraSectionsData.find(e=>e.id===id);
+        if(ex){ ex.content = el.innerText; const ta = document.getElementById(id+'-content'); if(ta) ta.value = el.innerText; }
+      });
+      el.addEventListener('blur', renderPreview);
+    });
+    pagesMount.querySelectorAll('[data-bind-title]').forEach(el=>{
+      el.addEventListener('input', () => {
+        const id = el.dataset.bindTitle;
+        const ex = extraSectionsData.find(e=>e.id===id);
+        if(ex){ ex.title = el.innerText; const ti = document.getElementById(id+'-title'); if(ti) ti.value = el.innerText; }
+      });
+      el.addEventListener('blur', renderPreview);
+    });
+  }
+
+  function bindFormInputs(){
+    document.querySelectorAll('#profile input, #profile textarea').forEach(el=>{
+      el.addEventListener('input', renderPreview);
+    });
+    document.querySelectorAll('.add-more-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>addDynBlock(btn.dataset.add));
+    });
+    renderAllDynLists();
+  }
+
+  /* ---- Extra sections ---- */
+  function createExtraSection(){
+    extraCounter++;
+    const id = 'extra-'+extraCounter;
+    const title = 'Extra Section '+extraCounter;
+    const rec = { id, title, content:'' };
+    extraSectionsData.push(rec);
+    const card = document.createElement('section');
+    card.className='section-card'; card.id=id;
+    card.innerHTML = `
+      <div class="section-card-header">
+        <h3>Extra details</h3>
+        <button class="icon-btn" data-del="${id}" aria-label="Delete">🗑️</button>
+      </div>
+      <div class="field"><label>Section Title</label><input id="${id}-title" value="${title}"></div>
+      <div class="field"><label>Details</label><textarea id="${id}-content"></textarea></div>
+    `;
+    extraSectionsMount.appendChild(card);
+    card.querySelector(`#${id}-title`).addEventListener('input', e=>{ rec.title=e.target.value; renderPreview(); });
+    card.querySelector(`#${id}-content`).addEventListener('input', e=>{ rec.content=e.target.value; renderPreview(); });
+    card.querySelector(`[data-del="${id}"]`).addEventListener('click', ()=>{
+      const idx = extraSectionsData.findIndex(x=>x.id===id);
+      if(idx>-1) extraSectionsData.splice(idx,1);
+      card.remove();
+      const navBtn = menu.querySelector(`[data-target="${id}"]`); if(navBtn) navBtn.remove();
+      showSection('profile'); renderPreview();
+    });
+    const navBtn = document.createElement('button');
+    navBtn.className='menu-item'; navBtn.dataset.target=id;
+    navBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/></svg>${title}`;
+    menu.insertBefore(navBtn, extraAddBtn);
+    showSection(id); renderPreview();
+  }
+
+  /* ---- Smart Summary: 3 unique suggestions ---- */
+  const SUMMARY_TEMPLATES = [
+    (n,r,s,e) => `${n?n+' is a ':''}results-driven ${r} skilled in ${s[0]||'modern tools'} and ${s[1]||'best practices'}. ${e?'Backed by '+e+', ':'B'}ringing a strong eye for clean architecture and a track record of shipping reliable, user-focused products.`,
+    (n,r,s,e) => `Detail-oriented ${r} who turns complex requirements into simple, scalable solutions using ${s[0]||'core technologies'}, ${s[1]||'modern frameworks'}, and ${s[2]||'thoughtful design'}. Comfortable collaborating across teams to ship meaningful work on tight timelines.`,
+    (n,r,s,e) => `Creative ${r} passionate about crafting fast, accessible interfaces. Strong with ${s.slice(0,3).join(', ')||'the modern web stack'}, and known for clear communication, ownership, and an ability to balance pixel polish with engineering pragmatism.`,
+    (n,r,s,e) => `${r.charAt(0).toUpperCase()+r.slice(1)} with hands-on experience building production-grade systems. Combines deep knowledge of ${s[0]||'core tooling'} with curiosity for emerging tech, and consistently raises the bar on quality, performance, and developer experience.`,
+    (n,r,s,e) => `Pragmatic ${r} focused on outcomes over output. Brings expertise in ${s[0]||'web development'}${s[1]?' and '+s[1]:''}, partners closely with design and product, and writes maintainable code that future teammates will thank you for.`,
+    (n,r,s,e) => `Versatile ${r} with a foundation in ${s[0]||'software engineering'} and a love for solving real user problems. Known for adaptability, fast learning, and turning ambiguous briefs into shippable, well-tested features.`,
+  ];
+  function pickThreeUnique(arr){
+    const copy=[...arr]; const out=[];
+    while(out.length<3 && copy.length){ out.push(copy.splice(Math.floor(Math.random()*copy.length),1)[0]); }
+    return out;
+  }
+  function buildSummaries(){
+    const name = document.getElementById('fullName').value.trim();
+    const role = (document.getElementById('jobTitle').value.trim() || 'professional').toLowerCase();
+    const skills = computeContent('skillsInput').split(/[,|\n]/).map(s=>s.trim()).filter(Boolean);
+    const exp = computeContent('experienceInput').split('\n')[0].trim();
+    return pickThreeUnique(SUMMARY_TEMPLATES).map(fn => fn(name, role, skills, exp));
+  }
+  function renderSummarySuggestions(items){
+    summarySuggestions.innerHTML = items.map((t,i)=>`
+      <div class="summary-card">
+        <div class="row"><span class="tag">Suggestion ${i+1}</span>
+          <button class="btn use-summary-btn" data-idx="${i}">Use This</button></div>
+        <p>${escapeHtml(t)}</p>
+      </div>`).join('');
+    summarySuggestions.querySelectorAll('.use-summary-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        document.getElementById('summary').value = items[+btn.dataset.idx];
+        renderPreview();
+      });
+    });
+    regenerateBtn.style.display = items.length ? 'inline-block' : 'none';
+  }
+
+  let isGeneratingPdf = false;
+
+  async function downloadPDF(){
+  if(isGeneratingPdf) return;
+
+  const btn = document.getElementById('downloadPdfBtn');
+  const element = document.getElementById('pagesMount');
+
+  if(!element){
+    alert("Resume not found da!");
+    return;
+  }
+
+  isGeneratingPdf = true;
+
+  if(btn){
+    btn.textContent = "Generating...";
+    btn.disabled = true;
+  }
+
+  try {
+    renderPreview();
+    await new Promise(r => setTimeout(r, 500));
+
+    const opt = {
+      margin: 0,
+      filename: "resume.pdf",
+      image: { type: "jpeg", quality: 1 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+
+    await html2pdf()
+      .set(opt)
+      .from(element)
+      .save();
+
+  } catch(err){
+    console.log(err);
+    alert("PDF failed da");
+  }
+
+  if(btn){
+    btn.textContent = "Download PDF";
+    btn.disabled = false;
+  }
+
+  isGeneratingPdf = false;
+}
+  window.downloadPDF = downloadPDF;
+
+  /* ---- Wire up ---- */
+  menu.addEventListener('click', e=>{
+    const btn = e.target.closest('.menu-item');
+    if(!btn) return;
+    if(btn.id==='extraAddBtn'){ createExtraSection(); return; }
+    if(btn.dataset.view==='home'){ showSection('home'); return; }
+    if(btn.dataset.target) showSection(btn.dataset.target);
+  });
+
+  homeView.addEventListener('click', e=>{
+    const card = e.target.closest('[data-tpl]');
+    if(!card) return;
+    applyTemplate(card.dataset.tpl);
+    if(e.target.closest('.use-template-btn')){
+      showSection('profile');
+    } else {
+      buildTemplateGrid();
+    }
+  });
+
+  templateSelect.addEventListener('change', e=>applyTemplate(e.target.value));
+  document.getElementById('generateSummaryBtn').addEventListener('click', ()=>renderSummarySuggestions(buildSummaries()));
+  regenerateBtn.addEventListener('click', ()=>renderSummarySuggestions(buildSummaries()));
+  const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+  if(downloadPdfBtn){
+    downloadPdfBtn.addEventListener('click', downloadPDF);
+  }
+
+  bindFormInputs();
+  buildTemplateGrid();
+  renderPreview();
+  showSection('home');
+
+  function calculateATS() {
+  const { profile, sections } = getValues();
+
+  let score = 0;
+  let feedback = [];
+
+  const resumeText = sections.map(s => s.content).join(" ").toLowerCase();
+
+  // ✅ 1. Profile check
+  if(profile.fullName) score += 10;
+  else feedback.push("Add full name");
+
+  if(profile.jobTitle) score += 10;
+  else feedback.push("Add job title");
+
+  if(profile.contact) score += 10;
+  else feedback.push("Add contact details");
+
+  // ✅ 2. Important keywords check
+  const keywords = [
+    "html", "css", "javascript", "react", "node", "api",
+    "frontend", "backend", "database", "sql"
+  ];
+
+  let matchCount = 0;
+  keywords.forEach(k => {
+    if(resumeText.includes(k)) matchCount++;
+  });
+
+  score += Math.min(matchCount * 5, 30);
+
+  if(matchCount < 4) {
+    feedback.push("Add more technical skills keywords");
+  }
+
+  // ✅ 3. Experience check
+  if(resumeText.includes("experience") || resumeText.includes("developer")) {
+    score += 20;
+  } else {
+    feedback.push("Add experience section details");
+  }
+
+  // ✅ 4. Education check
+  if(resumeText.includes("education") || resumeText.includes("degree")) {
+    score += 10;
+  }
+
+  // 🔥 FINAL SCORE LIMIT
+  score = Math.min(score, 100);
+
+  // OUTPUT
+  document.getElementById("atsResult").innerHTML =
+    `ATS Score: ${score}/100 <br><br>` +
+    (feedback.length ? "Suggestions:<br>- " + feedback.join("<br>- ") : "Perfect Resume 🔥");
+}
+</script>
+</body>
+</html>
